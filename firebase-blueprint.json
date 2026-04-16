@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and role information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["student", "teacher", "admin"] },
+        "status": { "type": "string", "enum": ["active", "pending", "dropped", "completed"] },
+        "profileImageUrl": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Course categories",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "description": { "type": "string" },
+        "iconUrl": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "description": "Admin UID" }
+      },
+      "required": ["id", "name", "slug", "createdAt", "createdBy"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Educational courses",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "price": { "type": "number" },
+        "imageUrl": { "type": "string", "format": "uri" },
+        "timeline": { "type": "string" },
+        "totalLessons": { "type": "number" },
+        "enrollmentCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "pending", "approved", "rejected"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "level": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "categoryId", "teacherId", "status", "createdAt", "updatedAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Course lessons",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["video", "pdf"] },
+        "contentUrl": { "type": "string", "format": "uri" },
+        "duration": { "type": "number" },
+        "order": { "type": "number" },
+        "isApproved": { "type": "boolean" },
+        "isFree": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "title", "type", "contentUrl", "order", "isApproved", "createdAt", "updatedAt"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student course enrollments",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "progress": { "type": "number" },
+        "completedLessons": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["enrolled", "in_progress", "completed", "dropped"] },
+        "enrolledAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "certificateId": { "type": "string" }
+      },
+      "required": ["id", "userId", "courseId", "progress", "status", "enrolledAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/categories/{categoryId}": { "schema": "Category", "description": "Course categories" },
+    "/courses/{courseId}": { "schema": "Course", "description": "Courses" },
+    "/courses/{courseId}/lessons/{lessonId}": { "schema": "Lesson", "description": "Course lessons" },
+    "/enrollments/{enrollmentId}": { "schema": "Enrollment", "description": "Student enrollments" }
+  }
+}

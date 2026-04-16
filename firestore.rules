@@ -1,0 +1,141 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // 
+    // Collection: users
+    // Fields: id, name, email, role, status, profileImageUrl, createdAt, updatedAt
+    //
+    // Collection: courses
+    // Fields: id, title, description, categoryId, teacherId, price, imageUrl, status, createdAt, updatedAt
+    //
+    // Collection: enrollments
+    // Fields: id, userId, courseId, progress, status, enrolledAt
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isTeacher() {
+      return hasRole('teacher');
+    }
+
+    function isStudent() {
+      return hasRole('student');
+    }
+
+    function isEnrolled(courseId) {
+      return isAuthenticated() && exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + courseId));
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId);
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // Categories Collection
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Courses Collection
+    match /courses/{courseId} {
+      allow read: if true;
+      allow create: if isAdmin() || isTeacher();
+      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow delete: if isAdmin();
+      
+      // Lessons Subcollection (if implemented as subcollection)
+      match /lessons/{lessonId} {
+        allow read: if isAdmin() || isTeacher() || isEnrolled(courseId) || get(/databases/$(database)/documents/courses/$(courseId)).data.status == 'approved';
+        allow write: if isAdmin() || (isTeacher() && get(/databases/$(database)/documents/courses/$(courseId)).data.teacherId == request.auth.uid);
+      }
+    }
+
+    // Lessons Collection (Root level)
+    match /lessons/{lessonId} {
+      allow read: if isAdmin() || isTeacher() || resource.data.isApproved == true || isEnrolled(resource.data.courseId);
+      allow write: if isAdmin() || (isTeacher() && get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.teacherId == request.auth.uid);
+    }
+
+    // Enrollments Collection
+    match /enrollments/{enrollmentId} {
+      allow get: if isAuthenticated();
+      allow list: if isAdmin() || (isAuthenticated() && (resource.data.userId == request.auth.uid || resource.data.teacherId == request.auth.uid));
+      allow create: if isAuthenticated() && 
+                      isOwner(request.resource.data.userId) &&
+                      request.resource.data.teacherId == get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.teacherId;
+      allow update: if isAdmin() || isOwner(resource.data.userId) || (isAuthenticated() && resource.data.teacherId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // Teacher Requests Collection
+    match /teacher_requests/{requestId} {
+      allow read: if isAdmin() || isOwner(resource.data.teacherId);
+      allow create: if isTeacher();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Certificates Collection
+    match /certificates/{certificateId} {
+      allow read: if isAdmin() || isOwner(resource.data.studentId);
+      allow create: if isAdmin() || isTeacher();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Quizzes Collection
+    match /quizzes/{quizId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() || isTeacher();
+    }
+
+    // Assignments Collection
+    match /assignments/{assignmentId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() || isTeacher();
+    }
+
+    // Submissions Collection
+    match /submissions/{submissionId} {
+      allow read: if isAdmin() || isTeacher() || isOwner(resource.data.studentId);
+      allow create: if isAuthenticated() && isOwner(request.resource.data.studentId);
+      allow update: if isAdmin() || isTeacher() || isOwner(resource.data.studentId);
+      allow delete: if isAdmin();
+    }
+
+    // Feedback Collection
+    match /feedback/{feedbackId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isEnrolled(request.resource.data.courseId);
+      allow update, delete: if isAdmin() || isOwner(resource.data.studentId);
+    }
+  }
+}
